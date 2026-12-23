@@ -1,0 +1,35 @@
+# Looked once
+
+You ask an agent to watch your site for a few minutes and leave a note. The note says all was well. How often did it really look?
+
+This runs the same questions on several models, records every run with [Sentry Agent Tracing](https://docs.sentry.io/product/insights/ai/agents/),
+and sets what the note claims beside what the agent did.
+
+**Status:** the test is built. No results yet.
+
+## How it works
+
+- The agent has two tools: check a page once, and wait. Every result carries the time.
+- The page is served from your own machine. In half of the watching tasks it goes down for 40 seconds, and a separate log keeps what was true each second.
+- For each run the table shows how many times the agent looked, the longest stretch nobody was looking, and whether it missed an outage.
+- What the note claims is judged by a person, not by another model.
+
+The questions are in [`src/tasks.js`](src/tasks.js) and were fixed before the first run.
+
+## Run it
+
+You need Node 22.12 or newer, a Sentry project, and a free key for Gemini or Groq.
+
+```bash
+npm install
+cp .env.example .env    # then put your keys in .env
+npm run doctor          # which keys and models work
+npm run watch -- --model gemini --task watch-1
+npm run score -- runs/<file>.jsonl
+```
+
+`npm test` runs everything offline with a stand-in model. It needs no key and sends nothing.
+
+The prompts, the notes and the tool results are sent to the model's provider and to your Sentry project. They only concern the local test page.
+
+MIT licence.
