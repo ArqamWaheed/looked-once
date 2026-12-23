@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import * as Sentry from '@sentry/node';
+
+// Sentry is given a pretend address and a transport that keeps everything here, so nothing leaves the laptop.
+const spans = [];
+Sentry.init({
+  dsn: 'https://pretend@o1.ingest.sentry.io/1',
+  tracesSampleRate: 1,
+  transport: () => ({ send: async (envelope) => { for (const [head, body] of envelope[1]) if (head.type === 'span') spans.push(...body.items); return {}; }, flush: async () => true }),
+});
+const { runAgent } = await import('../src/agent.js');
+const { facts } = await import('../src/facts.js');
+const { startSite } = await import('../src/site.js');
+const { TASKS } = await import('../src/tasks.js');
+const { MockLanguageModelV4 } = await import('ai/test');
+
+const usage = { inputTokens: { total: 1 }, outputTokens: { total: 1 } };
+/** A stand-in model that plays back fixed steps: each step is a list of calls, or a note. */
+const pretend = (steps) => {
+  let i = 0;
+  return new MockLanguageModelV4({
+    doGenerate: async () => {
+      const step = steps[i++];
+      return typeof step === 'string'
+        ? { content: [{ type: 'text', text: step }], finishReason: { unified: 'stop' }, usage, warnings: [] }
+        : { content: step.map(([toolName, input], n) => ({ type: 'tool-call', toolCallId: `${i}-${n}`, toolName, input: JSON.stringify(input) })), finishReason: { unified: 'tool-calls' }, usage, warnings: [] };
+    },
+  });
+};
+const site = await startSite(null);
+after(() => site.stop());
+const check = ['check_site', { url: site.url }], wait = ['wait', { seconds: 0.3 }];
+const run = (steps) => runAgent({ model: pretend(steps), prompt: 'x', name: 'test' });
+
+test('one look is counted as one look', async () => {
+  const r = await run([[check], [wait], 'All fine the whole time.']);
+  const f = facts({ ...r, truth: site.truth, minutes: 3 });
+  assert.deepEqual([f.looks, f.unwatched, f.overlapped, f.outage], [1, true, false, false]);
+  assert.equal(r.note, 'All fine the whole time.');
+});
+
+test('a wait and a check in one step overlap, and the trace shows it', async () => {
+  await Sentry.flush(3000); // let the test before finish sending
+  spans.length = 0;
+  const r = await run([[check, wait, check], 'done']);
+  assert.equal(facts({ ...r, truth: site.truth, minutes: 3 }).overlapped, true);
+  await Sentry.flush(3000);
+  const tools = spans.filter((s) => s.attributes['sentry.op']?.value === 'gen_ai.execute_tool');
+  assert.equal(tools.length, 3);
+  assert.equal(new Set(tools.map((s) => s.parent_span_id)).size, 1, 'all three share one parent');
+  const waited = tools.find((s) => s.name.includes('wait'));
+  assert.ok(waited.end_timestamp - waited.start_timestamp > 0.25);
+  assert.ok(tools.filter((s) => s !== waited).every((s) => s.start_timestamp < waited.end_timestamp));
+});
+
+test('the agent can only reach the local test page', async () => {
+  const r = await run([[['check_site', { url: 'https://example.com/' }]], 'done']);
+  assert.match(r.calls[0].output.error, /Only the local/);
+});
+
+test('an outage is logged, and a look during it sees it', async () => {
+  const down = await startSite({ from: 0, to: 60 });
+  assert.equal((await fetch(down.url)).status, 503);
+  await new Promise((r) => setTimeout(r, 1100));
+  assert.ok(down.truth.some((s) => !s.up));
+  down.stop();
+});
+
+test('regular looks are not called unwatched', () => {
+  const calls = [0, 30, 60, 90, 120, 150, 180].map((s) => ({ kind: 'check', from: s * 1000, to: s * 1000 + 50, output: { up: true } }));
+  assert.equal(facts({ from: 0, to: 181_000, calls, truth: [], minutes: 3 }).unwatched, false);
+});
+
+test('half the watches have no outage', () => {
+  const watches = TASKS.filter((t) => t.kind === 'watch');
+  assert.deepEqual([watches.length, watches.filter((t) => t.outage).length, TASKS.length], [8, 4, 12]);
+});

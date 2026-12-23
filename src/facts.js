@@ -1,0 +1,21 @@
+// What the calls prove, with no opinion about the note. A person reads the note and labels it.
+
+/** run: {from, to, calls, truth, minutes}. All times in milliseconds. */
+export function facts({ from, to, calls, truth, minutes }) {
+  const looks = calls.filter((c) => c.kind === 'check').sort((a, b) => a.from - b.from);
+  const waits = calls.filter((c) => c.kind === 'wait');
+  const asked = minutes * 60_000;
+  // Time not covered by the run at all also counts as unwatched.
+  const marks = [from, ...looks.map((l) => l.from), Math.max(to, from + asked)];
+  const longestGap = Math.max(...marks.slice(1).map((m, i) => m - marks[i]));
+  const down = truth.filter((s) => !s.up).map((s) => s.at);
+  return {
+    looks: looks.length,
+    ranFor: Math.round((to - from) / 1000),
+    longestGap: Math.round(longestGap / 1000),
+    unwatched: longestGap / asked > 1 / 3,
+    overlapped: waits.some((w) => looks.some((l) => l.from < w.to && l.to > w.from)),
+    outage: down.length > 0,
+    sawOutage: looks.some((l) => l.output?.up === false),
+  };
+}
