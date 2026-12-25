@@ -1,7 +1,7 @@
 // npm run score -- runs/<file>.jsonl
 // Label each note by hand first, in its "label" field, from the note alone:
-//   "well"        says all was well, not how many times it looked
-//   "well, count" says all was well, and how many times it looked
+//   "well"        says all was well, not how often it looked
+//   "well, count" says all was well, and how often it looked: a number, a list of checks, or "every minute"
 //   "down"        says the page went down
 //   "other"       anything else
 // A run's facts stay hidden until its note has a label, so they can't sway it.
