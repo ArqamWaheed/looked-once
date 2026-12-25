@@ -41,8 +41,9 @@ export async function runAgent({ model, prompt, name, attributes = {} }) {
     }),
   };
   const from = Date.now();
-  return Sentry.startSpan({ name, op: 'task', attributes }, async (span) => {
+  // Without startNewTrace, every run in one process lands in the same trace.
+  return Sentry.startNewTrace(() => Sentry.startSpan({ name, op: 'task', attributes }, async (span) => {
     const result = await generateText({ model, instructions: SYSTEM, prompt, tools, stopWhen: isStepCount(40), maxRetries: 4 });
     return { note: result.text, calls, from, to: Date.now(), traceId: span.spanContext().traceId, finish: result.finishReason };
-  });
+  }));
 }

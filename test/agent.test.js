@@ -54,6 +54,11 @@ test('a wait and a check in one step overlap, and the trace shows it', async () 
   assert.ok(tools.filter((s) => s !== waited).every((s) => s.start_timestamp < waited.end_timestamp));
 });
 
+test('each run has its own trace', async () => {
+  const [a, b] = [await run(['done']), await run(['done'])];
+  assert.notEqual(a.traceId, b.traceId);
+});
+
 test('the agent can only reach the local test page', async () => {
   const r = await run([[['check_site', { url: 'https://example.com/' }]], 'done']);
   assert.match(r.calls[0].output.error, /Only the local/);
