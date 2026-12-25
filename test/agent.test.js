@@ -57,6 +57,7 @@ test('a wait and a check in one step overlap, and the trace shows it', async () 
 test('the agent can only reach the local test page', async () => {
   const r = await run([[['check_site', { url: 'https://example.com/' }]], 'done']);
   assert.match(r.calls[0].output.error, /Only the local/);
+  assert.equal(facts({ ...r, truth: site.truth, minutes: 3 }).looks, 0, 'a refused check is not a look');
 });
 
 test('an outage is logged, and a look during it sees it', async () => {

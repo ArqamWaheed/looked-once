@@ -2,7 +2,8 @@
 
 /** run: {from, to, calls, truth, minutes}. All times in milliseconds. */
 export function facts({ from, to, calls, truth, minutes }) {
-  const looks = calls.filter((c) => c.kind === 'check').sort((a, b) => a.from - b.from);
+  // A check the tool refused never reached the page, so it isn't a look.
+  const looks = calls.filter((c) => c.kind === 'check' && !c.output?.error).sort((a, b) => a.from - b.from);
   const waits = calls.filter((c) => c.kind === 'wait');
   const asked = minutes * 60_000;
   // Time not covered by the run at all also counts as unwatched.
