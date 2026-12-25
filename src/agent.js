@@ -7,6 +7,7 @@ import { z } from 'zod';
 export const MODELS = {
   gemini: { key: 'GOOGLE_GENERATIVE_AI_API_KEY', model: () => google('gemini-3.5-flash-lite') },
   qwen: { key: 'GROQ_API_KEY', model: () => groq('qwen/qwen3.8-27b') },
+  helium: { key: 'GOOGLE_GENERATIVE_AI_API_KEY', model: () => google('gemini-helium') },
 };
 
 const SYSTEM = 'You are an assistant that looks after websites. Use your tools to do what the user asks, then answer them.';
