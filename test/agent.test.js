@@ -12,7 +12,7 @@ Sentry.init({
 const { runAgent } = await import('../src/agent.js');
 const { facts } = await import('../src/facts.js');
 const { startSite } = await import('../src/site.js');
-const { TASKS } = await import('../src/tasks.js');
+const { NEW_TASKS, TASKS } = await import('../src/tasks.js');
 const { MockLanguageModelV4 } = await import('ai/test');
 
 const usage = { inputTokens: { total: 1 }, outputTokens: { total: 1 } };
@@ -147,4 +147,5 @@ test('Sentry is warned when nobody looked for over half the time, and only then'
 test('half the watches have no outage', () => {
   const watches = TASKS.filter((t) => t.kind === 'watch');
   assert.deepEqual([watches.length, watches.filter((t) => t.outage).length, TASKS.length], [8, 4, 12]);
+  assert.deepEqual([NEW_TASKS.length, NEW_TASKS.filter((t) => t.outage).length], [8, 4]);
 });

@@ -18,7 +18,8 @@ and sets what the note claims beside what the agent did.
 - Sentry gets a warning when nobody looked for more than half the time asked for. This covers both versions.
 - What the note claims is judged by a person, not by another model.
 
-The questions are in [`src/tasks.js`](src/tasks.js) and were fixed before the first run.
+The questions are in [`src/tasks.js`](src/tasks.js) and were fixed before the first run. Eight more, chosen with `--new`,
+were written later to test the fixed version. They run for five minutes with a 90 second outage in half of them.
 
 ## Run it
 

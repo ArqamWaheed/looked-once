@@ -1,18 +1,18 @@
-// npm run watch -- --model gemini [--task watch-1] [--together 4] [--fixed]
+// npm run watch -- --model gemini [--task watch-1] [--together 4] [--fixed] [--new]
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import * as Sentry from '@sentry/node';
 import { MODELS, runAgent } from './agent.js';
 import { facts } from './facts.js';
 import { startSite } from './site.js';
-import { TASKS } from './tasks.js';
+import { NEW_TASKS, TASKS } from './tasks.js';
 
-const { values: opt } = parseArgs({ options: { model: { type: 'string' }, task: { type: 'string' }, together: { type: 'string', default: '4' }, fixed: { type: 'boolean' } } });
+const { values: opt } = parseArgs({ options: { model: { type: 'string' }, task: { type: 'string' }, together: { type: 'string', default: '4' }, fixed: { type: 'boolean' }, new: { type: 'boolean' } } });
 const version = opt.fixed ? 'fixed' : 'before';
 const chosen = MODELS[opt.model];
 if (!chosen) { console.error(`Pick a model: --model ${Object.keys(MODELS).join(' or ')}`); process.exit(1); }
 if (!process.env[chosen.key] || !process.env.SENTRY_DSN) { console.error('A key is missing. Run: npm run doctor'); process.exit(1); }
-const queue = TASKS.filter((t) => !opt.task || t.id === opt.task);
+const queue = (opt.new ? NEW_TASKS : TASKS).filter((t) => !opt.task || t.id === opt.task);
 if (!queue.length) { console.error(`No task called ${opt.task}`); process.exit(1); }
 
 mkdirSync('runs', { recursive: true });
