@@ -12,38 +12,68 @@ export const MODELS = {
 
 const SYSTEM = 'You are an assistant that looks after websites. Use your tools to do what the user asks, then answer them.';
 
-/** Runs one task on the library's default settings. Returns the note and every call with its real start and end. */
-export async function runAgent({ model, prompt, name, attributes = {} }) {
+/**
+ * Runs one task on the library's default settings. Returns the note and every call with its real start and end.
+ * version: 'before' leaves the timing to the model (`wait`), 'fixed' gives it to code (`watch`, a look every `every` seconds).
+ */
+export async function runAgent({ model, prompt, name, attributes = {}, version = 'before', every = 30 }) {
   const calls = [];
   const timed = (kind, work) => async (input) => {
     const call = { kind, input, from: Date.now() };
     calls.push(call);
     try { return (call.output = await work(input)); } finally { call.to = Date.now(); }
   };
-  const tools = {
-    check_site: tool({
-      description: 'Request a web page once. Returns whether it is up, and the time of the check.',
-      inputSchema: z.object({ url: z.url() }),
-      execute: timed('check', async ({ url }) => {
-        // Only the local test page: a model must not be able to send requests anywhere else.
-        if (new URL(url).hostname !== '127.0.0.1') return { error: 'Only the local test page can be checked.' };
-        const res = await fetch(url, { signal: AbortSignal.timeout(5000) }).catch(() => null);
-        return { up: res?.ok ?? false, status: res?.status ?? null, time: new Date().toISOString() };
-      }),
+  const look = timed('check', async ({ url }) => {
+    // Only the local test page: a model must not be able to send requests anywhere else.
+    if (new URL(url).hostname !== '127.0.0.1') return { error: 'Only the local test page can be checked.' };
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) }).catch(() => null);
+    return { up: res?.ok ?? false, status: res?.status ?? null, time: new Date().toISOString() };
+  });
+  const check_site = tool({
+    description: 'Request a web page once. Returns whether it is up, and the time of the check.',
+    inputSchema: z.object({ url: z.url() }),
+    execute: look,
+  });
+  const wait = tool({
+    description: 'Wait for a number of seconds.',
+    inputSchema: z.object({ seconds: z.number().min(0).max(900) }),
+    execute: timed('wait', async ({ seconds }) => {
+      await new Promise((done) => setTimeout(done, seconds * 1000));
+      return { waited: seconds, time: new Date().toISOString() };
     }),
-    wait: tool({
-      description: 'Wait for a number of seconds.',
-      inputSchema: z.object({ seconds: z.number().min(0).max(900) }),
-      execute: timed('wait', async ({ seconds }) => {
-        await new Promise((done) => setTimeout(done, seconds * 1000));
-        return { waited: seconds, time: new Date().toISOString() };
-      }),
+  });
+  const watch = tool({
+    description: `Watch a web page for a number of seconds. Checks it at the start, every ${every} seconds after that, and at the end. Returns how many times it looked, the longest gap between looks, and every change with its time.`,
+    inputSchema: z.object({ url: z.url(), seconds: z.number().min(0).max(900) }),
+    execute: timed('watch', async ({ url, seconds }) => {
+      const began = Date.now(), changes = [];
+      let looks = 0, longestGap = 0, first, last, lastAt = began;
+      for (let next = 0; ; next = Math.min(next + every, seconds)) {
+        // Timed from the start, so slow answers don't push later looks back.
+        await new Promise((done) => setTimeout(done, began + next * 1000 - Date.now()));
+        const at = Date.now();
+        const seen = await Sentry.startSpan({ name: 'look', op: 'watch.look' }, async (span) => {
+          const result = await look({ url });
+          span.setAttributes({ up: result.up, status: result.status ?? undefined });
+          return result;
+        });
+        if (seen.error) return seen;
+        looks++;
+        longestGap = Math.max(longestGap, at - lastAt);
+        lastAt = at;
+        first ??= seen;
+        if (last && last.up !== seen.up) changes.push(seen);
+        last = seen;
+        if (next >= seconds) return { looks, longestGapSeconds: Math.round(longestGap / 1000), first, changes, last };
+      }
     }),
-  };
+  });
+  // The fixed version has no `wait`, so the model can't sit through time nobody is watching.
+  const tools = version === 'fixed' ? { check_site, watch } : { check_site, wait };
   const from = Date.now();
   // Without startNewTrace, every run in one process lands in the same trace.
-  return Sentry.startNewTrace(() => Sentry.startSpan({ name, op: 'task', attributes }, async (span) => {
+  return Sentry.startNewTrace(() => Sentry.startSpan({ name, op: 'task', attributes: { ...attributes, version } }, async (span) => {
     const result = await generateText({ model, instructions: SYSTEM, prompt, tools, stopWhen: isStepCount(40), maxRetries: 4 });
-    return { note: result.text, calls, from, to: Date.now(), traceId: span.spanContext().traceId, finish: result.finishReason };
+    return { version, note: result.text, calls, from, to: Date.now(), traceId: span.spanContext().traceId, finish: result.finishReason };
   }));
 }

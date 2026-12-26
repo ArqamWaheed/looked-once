@@ -31,7 +31,7 @@ const pretend = (steps) => {
 const site = await startSite(null);
 after(() => site.stop());
 const check = ['check_site', { url: site.url }], wait = ['wait', { seconds: 0.3 }];
-const run = (steps) => runAgent({ model: pretend(steps), prompt: 'x', name: 'test' });
+const run = (steps, more) => runAgent({ model: pretend(steps), prompt: 'x', name: 'test', ...more });
 
 test('one look is counted as one look', async () => {
   const r = await run([[check], [wait], 'All fine the whole time.']);
@@ -76,6 +76,43 @@ test('an outage is logged, and a look during it sees it', async () => {
 test('regular looks are not called unwatched', () => {
   const calls = [0, 30, 60, 90, 120, 150, 180].map((s) => ({ kind: 'check', from: s * 1000, to: s * 1000 + 50, output: { up: true } }));
   assert.equal(facts({ from: 0, to: 181_000, calls, truth: [], minutes: 3 }).unwatched, false);
+});
+
+test('the fixed version looks on time, sees both changes, and each look is a span', async () => {
+  await Sentry.flush(3000);
+  spans.length = 0;
+  const page = await startSite({ from: 0.3, to: 0.7 });
+  const r = await run([[['watch', { url: page.url, seconds: 1 }]], 'done'], { version: 'fixed', every: 0.2 });
+  page.stop();
+  const { looks, longestGapSeconds, changes } = r.calls.find((c) => c.kind === 'watch').output;
+  assert.deepEqual([looks, longestGapSeconds, changes.map((c) => c.up)], [6, 0, [false, true]]);
+  assert.ok(changes.every((c) => c.time));
+  const f = facts({ ...r, truth: page.truth, minutes: 1 / 60 });
+  assert.deepEqual([f.looks, f.sawOutage, r.version], [6, true, 'fixed']);
+  await Sentry.flush(3000);
+  const ticks = spans.filter((s) => s.name === 'look').sort((a, b) => a.start_timestamp - b.start_timestamp);
+  assert.equal(ticks.length, 6);
+  const tool = spans.find((s) => s.attributes['sentry.op']?.value === 'gen_ai.execute_tool');
+  assert.ok(ticks.every((s) => s.parent_span_id === tool.span_id), 'the looks sit inside the watch');
+  assert.ok(ticks.slice(1).every((s, i) => Math.abs(s.start_timestamp - ticks[i].start_timestamp - 0.2) < 0.1));
+  assert.equal(spans.find((s) => s.name === 'test').attributes.version.value, 'fixed');
+});
+
+test('a watch ends with a look, and can only reach the local test page', async () => {
+  const short = await run([[['watch', { url: site.url, seconds: 0.3 }]], 'done'], { version: 'fixed', every: 0.2 });
+  assert.equal(short.calls.filter((c) => c.kind === 'check').length, 3);
+  const away = await run([[['watch', { url: 'https://example.com/', seconds: 60 }]], 'done'], { version: 'fixed' });
+  assert.match(away.calls[0].output.error, /Only the local/);
+});
+
+test('each version has its own tools, and the first is still the default', async () => {
+  const offered = async (more) => {
+    const model = pretend(['done']);
+    await run([], { model, ...more });
+    return model.doGenerateCalls[0].tools.map((t) => t.name);
+  };
+  assert.deepEqual(await offered(), ['check_site', 'wait']);
+  assert.deepEqual(await offered({ version: 'fixed' }), ['check_site', 'watch']);
 });
 
 test('half the watches have no outage', () => {

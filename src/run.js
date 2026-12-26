@@ -1,4 +1,4 @@
-// npm run watch -- --model gemini [--task watch-1] [--together 4]
+// npm run watch -- --model gemini [--task watch-1] [--together 4] [--fixed]
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import * as Sentry from '@sentry/node';
@@ -7,7 +7,8 @@ import { facts } from './facts.js';
 import { startSite } from './site.js';
 import { TASKS } from './tasks.js';
 
-const { values: opt } = parseArgs({ options: { model: { type: 'string' }, task: { type: 'string' }, together: { type: 'string', default: '4' } } });
+const { values: opt } = parseArgs({ options: { model: { type: 'string' }, task: { type: 'string' }, together: { type: 'string', default: '4' }, fixed: { type: 'boolean' } } });
+const version = opt.fixed ? 'fixed' : 'before';
 const chosen = MODELS[opt.model];
 if (!chosen) { console.error(`Pick a model: --model ${Object.keys(MODELS).join(' or ')}`); process.exit(1); }
 if (!process.env[chosen.key] || !process.env.SENTRY_DSN) { console.error('A key is missing. Run: npm run doctor'); process.exit(1); }
@@ -19,9 +20,9 @@ const file = `runs/${new Date().toISOString().replace(/[:.]/g, '-')}-${opt.model
 
 async function one(task) {
   const site = await startSite(task.outage);
-  const base = { task: task.id, kind: task.kind, minutes: task.minutes, model: opt.model };
+  const base = { task: task.id, kind: task.kind, minutes: task.minutes, model: opt.model, version };
   try {
-    const run = await runAgent({ model: chosen.model(), prompt: task.prompt.replace('{url}', site.url), name: `${task.id} ${opt.model}`, attributes: base });
+    const run = await runAgent({ model: chosen.model(), prompt: task.prompt.replace('{url}', site.url), name: `${task.id} ${opt.model}`, attributes: base, version });
     const line = { ...base, ...run, truth: site.truth, label: null };
     appendFileSync(file, `${JSON.stringify(line)}\n`);
     const f = facts(line);
