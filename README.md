@@ -5,6 +5,8 @@ You ask an agent to watch your site for a few minutes and leave a note. The note
 This runs the same questions on several models, records every run with [Sentry Agent Tracing](https://docs.sentry.io/product/insights/ai/agents/),
 and sets what the note claims beside what the agent did.
 
+**Try it:** [read a real note and guess how often the agent looked](https://arqamwaheed.github.io/looked-once/).
+
 **Status:** the test is built. No results yet.
 
 ## How it works
