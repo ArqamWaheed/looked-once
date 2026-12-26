@@ -66,7 +66,8 @@ uses the first question's words.
 
 ## Run it
 
-You need Node 22.12 or newer, a Sentry project, and a free key for Gemini or Groq.
+You need Node 22.12 or newer, a Sentry project, and a free Gemini key. A free Groq key works for `--model qwen`, but its limits are
+low and it refuses some runs as too large.
 
 ```bash
 npm install
