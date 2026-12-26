@@ -54,10 +54,10 @@ export async function runAgent({ model, prompt, name, attributes = {}, version =
     }),
   });
   const watch = tool({
-    description: `Watch a web page for a number of seconds. Checks it at the start, every ${every} seconds after that, and at the end. Returns how many times it looked, the longest gap between looks, and every change with its time.`,
+    description: `Watch a web page for a number of seconds. Checks it at the start, every ${every} seconds after that, and at the end. Returns how many times it looked, the longest gap between looks, and every outage: when it was first seen, how many looks saw it, and when the page was back.`,
     inputSchema: z.object({ url: z.url(), seconds: z.number().min(0).max(900) }),
     execute: timed('watch', async ({ url, seconds }) => {
-      const began = Date.now(), changes = [];
+      const began = Date.now(), outages = [];
       let looks = 0, longestGap = 0, first, last, lastAt = began;
       for (let next = 0; ; next = Math.min(next + every, seconds)) {
         // Timed from the start, so slow answers don't push later looks back.
@@ -73,9 +73,13 @@ export async function runAgent({ model, prompt, name, attributes = {}, version =
         longestGap = Math.max(longestGap, at - lastAt);
         lastAt = at;
         first ??= seen;
-        if (last && last.up !== seen.up) changes.push(seen);
+        // Whole outages, not just the moments of change: given only those, a model called a two-minute outage "one check".
+        const open = outages.at(-1)?.backUp === null ? outages.at(-1) : null;
+        if (!seen.up && !open) outages.push({ firstSeenDown: seen.time, status: seen.status, looksThatSawItDown: 1, backUp: null });
+        else if (!seen.up) open.looksThatSawItDown++;
+        else if (open) Object.assign(open, { backUp: seen.time, seconds: Math.round((at - Date.parse(open.firstSeenDown)) / 1000) });
         last = seen;
-        if (next >= seconds) return { looks, longestGapSeconds: Math.round(longestGap / 1000), first, changes, last };
+        if (next >= seconds) return { looks, longestGapSeconds: Math.round(longestGap / 1000), first, outages, last };
       }
     }),
   });

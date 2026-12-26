@@ -78,15 +78,15 @@ test('regular looks are not called unwatched', () => {
   assert.equal(facts({ from: 0, to: 181_000, calls, truth: [], minutes: 3 }).unwatched, false);
 });
 
-test('the fixed version looks on time, sees both changes, and each look is a span', async () => {
+test('the fixed version looks on time, reports the whole outage, and each look is a span', async () => {
   await Sentry.flush(3000);
   spans.length = 0;
   const page = await startSite({ from: 0.3, to: 0.7 });
   const r = await run([[['watch', { url: page.url, seconds: 1 }]], 'done'], { version: 'fixed', every: 0.2 });
   page.stop();
-  const { looks, longestGapSeconds, changes } = r.calls.find((c) => c.kind === 'watch').output;
-  assert.deepEqual([looks, longestGapSeconds, changes.map((c) => c.up)], [6, 0, [false, true]]);
-  assert.ok(changes.every((c) => c.time));
+  const { looks, longestGapSeconds, outages } = r.calls.find((c) => c.kind === 'watch').output;
+  assert.deepEqual([looks, longestGapSeconds, outages.map((o) => o.looksThatSawItDown)], [6, 0, [2]]);
+  assert.ok(outages[0].firstSeenDown < outages[0].backUp);
   const f = facts({ ...r, truth: page.truth, minutes: 1 / 60 });
   assert.deepEqual([f.looks, f.sawOutage, r.version], [6, true, 'fixed']);
   await Sentry.flush(3000);

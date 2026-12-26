@@ -11,7 +11,7 @@ and sets what the note claims beside what the agent did.
 
 - The agent has two tools: check a page once, and wait. Every result carries the time.
 - A second version of the agent, chosen with `--fixed`, has a `watch` tool in place of the wait. Code keeps the time: it looks at the page every
-  30 seconds for as long as the agent asked, and returns the number of looks, the longest gap and every change. Each look is its own line in the trace.
+  30 seconds for as long as the agent asked, and returns the number of looks, the longest gap and every outage. Each look is its own line in the trace.
   The code, not the model, then adds a last line to the note with the number of looks and the longest gap.
 - The page is served from your own machine. In half of the watching tasks it goes down for 40 seconds, and a separate log keeps what was true each second.
 - For each run the table shows how many times the agent looked, the longest stretch nobody was looking, and whether it missed an outage.
