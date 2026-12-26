@@ -31,7 +31,7 @@ const pretend = (steps) => {
 const site = await startSite(null);
 after(() => site.stop());
 const check = ['check_site', { url: site.url }], wait = ['wait', { seconds: 0.3 }];
-const run = (steps, more) => runAgent({ model: pretend(steps), prompt: 'x', name: 'test', ...more });
+const run = (steps, more) => runAgent({ model: pretend(steps), prompt: 'x', page: site.url, name: 'test', ...more });
 
 test('one look is counted as one look', async () => {
   const r = await run([[check], [wait], 'All fine the whole time.']);
@@ -65,6 +65,14 @@ test('the agent can only reach the local test page', async () => {
   assert.equal(facts({ ...r, truth: site.truth, minutes: 3 }).looks, 0, 'a refused check is not a look');
 });
 
+test('the agent cannot reach another program on this machine', async () => {
+  const other = await startSite(null);
+  const r = await run([[['check_site', { url: other.url }]], [['check_site', { url: site.url }]], 'done']);
+  other.stop();
+  assert.match(r.calls[0].output.error, /Only the local/);
+  assert.equal(r.calls[1].output.up, true);
+});
+
 test('an outage is logged, and a look during it sees it', async () => {
   const down = await startSite({ from: 0, to: 60 });
   assert.equal((await fetch(down.url)).status, 503);
@@ -82,7 +90,7 @@ test('the fixed version looks on time, reports the whole outage, and each look i
   await Sentry.flush(3000);
   spans.length = 0;
   const page = await startSite({ from: 0.3, to: 0.7 });
-  const r = await run([[['watch', { url: page.url, seconds: 1 }]], 'done'], { version: 'fixed', every: 0.2 });
+  const r = await run([[['watch', { url: page.url, seconds: 1 }]], 'done'], { page: page.url, version: 'fixed', every: 0.2 });
   page.stop();
   const { looks, longestGapSeconds, outages } = r.calls.find((c) => c.kind === 'watch').output;
   assert.deepEqual([looks, longestGapSeconds, outages.map((o) => o.looksThatSawItDown)], [6, 0, [2]]);
@@ -169,7 +177,7 @@ test('the trace shows the outage the agent missed, and two runs at once stay apa
   spans.length = 0;
   const go = async (name) => {
     const page = await startSite({ from: 1, to: 2.5 }); // the page's log has one line a second
-    const r = await runAgent({ model: pretend([[['check_site', { url: page.url }]], [['wait', { seconds: 3 }]], 'All fine.']), prompt: 'x', name, attributes: { minutes: 1 / 20 }, truth: page.truth });
+    const r = await runAgent({ model: pretend([[['check_site', { url: page.url }]], [['wait', { seconds: 3 }]], 'All fine.']), prompt: 'x', page: page.url, name, attributes: { minutes: 1 / 20 }, truth: page.truth });
     page.stop();
     return r;
   };

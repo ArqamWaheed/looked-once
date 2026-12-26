@@ -22,7 +22,7 @@ async function one(task) {
   const site = await startSite(task.outage);
   const base = { task: task.id, kind: task.kind, minutes: task.minutes, model: opt.model, version };
   try {
-    const run = await runAgent({ model: chosen.model(), prompt: task.prompt.replace('{url}', site.url), name: `${task.id} ${opt.model}`, attributes: base, version, truth: site.truth });
+    const run = await runAgent({ model: chosen.model(), prompt: task.prompt.replace('{url}', site.url), page: site.url, name: `${task.id} ${opt.model}`, attributes: base, version, truth: site.truth });
     const line = { ...base, ...run, truth: site.truth, label: null };
     appendFileSync(file, `${JSON.stringify(line)}\n`);
     const f = facts(line);

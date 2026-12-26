@@ -39,9 +39,9 @@ function report(span, run, name, version) {
 /**
  * Runs one task on the library's default settings. Returns the note and every call with its real start and end.
  * version: 'before' leaves the timing to the model (`wait`), 'told' also asks it to look every 30 seconds, and 'fixed' gives the timing to code
- * (`watch`, a look every `every` seconds). truth: the test page's log, only for the trace.
+ * (`watch`, a look every `every` seconds). page: the test page's address, the only one the tools may request. truth: the test page's log, only for the trace.
  */
-export async function runAgent({ model, prompt, name, attributes = {}, version = 'before', every = 30, truth = [] }) {
+export async function runAgent({ model, prompt, page, name, attributes = {}, version = 'before', every = 30, truth = [] }) {
   const calls = [];
   const timed = (kind, work) => async (input) => {
     const call = { kind, input, from: Date.now() };
@@ -49,8 +49,8 @@ export async function runAgent({ model, prompt, name, attributes = {}, version =
     try { return (call.output = await work(input)); } finally { call.to = Date.now(); }
   };
   const look = timed('check', async ({ url }) => {
-    // Only the local test page: a model must not be able to send requests anywhere else.
-    if (new URL(url).hostname !== '127.0.0.1') return { error: 'Only the local test page can be checked.' };
+    // Only the test page: a model must not be able to send requests anywhere else, other programs on this machine included.
+    if (new URL(url).origin !== new URL(page).origin) return { error: 'Only the local test page can be checked.' };
     const res = await fetch(url, { signal: AbortSignal.timeout(5000) }).catch(() => null);
     return { up: res?.ok ?? false, status: res?.status ?? null, time: new Date().toISOString() };
   });
