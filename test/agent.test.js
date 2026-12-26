@@ -3,11 +3,11 @@ import { after, test } from 'node:test';
 import * as Sentry from '@sentry/node';
 
 // Sentry is given a pretend address and a transport that keeps everything here, so nothing leaves the laptop.
-const spans = [];
+const spans = [], events = [];
 Sentry.init({
   dsn: 'https://pretend@o1.ingest.sentry.io/1',
   tracesSampleRate: 1,
-  transport: () => ({ send: async (envelope) => { for (const [head, body] of envelope[1]) if (head.type === 'span') spans.push(...body.items); return {}; }, flush: async () => true }),
+  transport: () => ({ send: async (envelope) => { for (const [head, body] of envelope[1]) { if (head.type === 'span') spans.push(...body.items); if (head.type === 'event') events.push(body); } return {}; }, flush: async () => true }),
 });
 const { runAgent } = await import('../src/agent.js');
 const { facts } = await import('../src/facts.js');
@@ -119,6 +119,29 @@ test('in the fixed version, code adds the looks and the longest gap to the note'
   const steps = [[['watch', { url: site.url, seconds: 1 }]], 'All fine.'];
   assert.equal((await run(steps, { version: 'fixed', every: 1 })).note, 'All fine.\n\nCounted by the code, not the model. Looks: 2 in 1 s. Longest gap: 1 s.');
   assert.match((await run(['All fine.'], { version: 'fixed' })).note, /Looks: 0 in 0 s/);
+});
+
+test('Sentry is warned when nobody looked for over half the time, and only then', async () => {
+  const minutes = 1 / 20; // three seconds
+  const warnings = async (steps, more) => {
+    await Sentry.flush(3000);
+    events.length = 0;
+    const r = await run(steps, more);
+    await Sentry.flush(3000);
+    return { r, events: [...events] };
+  };
+  const blind = await warnings([[check], 'All fine.'], { name: 'watch-1 a', attributes: { minutes } });
+  assert.equal(blind.r.note, 'All fine.');
+  assert.equal(blind.events.length, 1);
+  assert.equal(blind.events[0].level, 'warning');
+  assert.equal(blind.events[0].contexts.trace.trace_id, blind.r.traceId, 'the warning links to the run');
+  const other = await warnings([[check], 'All fine.'], { name: 'watch-1 b', attributes: { minutes } });
+  assert.notDeepEqual(other.events[0].fingerprint, blind.events[0].fingerprint);
+  // A look every third of the time, like once a minute for three minutes.
+  const healthy = [[check], [['wait', { seconds: 1 }]], [check], [['wait', { seconds: 1 }]], [check], [['wait', { seconds: 1 }]], [check], 'All fine.'];
+  assert.equal((await warnings(healthy, { attributes: { minutes } })).events.length, 0);
+  assert.equal((await warnings([[['watch', { url: site.url, seconds: 3 }]], 'All fine.'], { version: 'fixed', every: 1, attributes: { minutes } })).events.length, 0);
+  assert.equal((await warnings([[check], 'All fine.'])).events.length, 0, 'no time asked for, nothing to compare');
 });
 
 test('half the watches have no outage', () => {

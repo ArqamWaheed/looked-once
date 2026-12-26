@@ -13,6 +13,14 @@ export const MODELS = {
 
 const SYSTEM = 'You are an assistant that looks after websites. Use your tools to do what the user asks, then answer them.';
 
+/** Tells Sentry when nobody looked for over half the time asked for. Both versions, after the note is written. */
+function warnIfUnwatched(run, name, version) {
+  const { longestGap } = facts({ ...run, truth: [] }), asked = run.minutes * 60;
+  if (!(longestGap > asked / 2)) return; // also when the run has no `minutes`
+  // One issue for each task, model and version, so different runs don't merge into one.
+  Sentry.captureMessage(`${name} (${version}): nobody looked for ${longestGap} s of the ${asked} s asked for`, { level: 'warning', fingerprint: ['nobody-looked', name, version] });
+}
+
 /**
  * Runs one task on the library's default settings. Returns the note and every call with its real start and end.
  * version: 'before' leaves the timing to the model (`wait`), 'fixed' gives it to code (`watch`, a look every `every` seconds).
@@ -80,6 +88,7 @@ export async function runAgent({ model, prompt, name, attributes = {}, version =
     const { looks, longestGap } = facts({ from, to, calls, truth: [], minutes: 0 });
     const counted = `Counted by the code, not the model. Looks: ${looks} in ${Math.round((to - from) / 1000)} s. Longest gap: ${longestGap} s.`;
     const note = version === 'fixed' ? `${result.text}\n\n${counted}` : result.text;
+    warnIfUnwatched({ from, to, calls, minutes: attributes.minutes }, name, version);
     return { version, note, calls, from, to, traceId: span.spanContext().traceId, finish: result.finishReason };
   }));
 }
