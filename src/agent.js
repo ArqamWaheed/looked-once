@@ -3,6 +3,7 @@ import { groq } from '@ai-sdk/groq';
 import * as Sentry from '@sentry/node';
 import { generateText, isStepCount, tool } from 'ai';
 import { z } from 'zod';
+import { facts } from './facts.js';
 
 export const MODELS = {
   gemini: { key: 'GOOGLE_GENERATIVE_AI_API_KEY', model: () => google('gemini-3.5-flash-lite') },
@@ -74,6 +75,11 @@ export async function runAgent({ model, prompt, name, attributes = {}, version =
   // Without startNewTrace, every run in one process lands in the same trace.
   return Sentry.startNewTrace(() => Sentry.startSpan({ name, op: 'task', attributes: { ...attributes, version } }, async (span) => {
     const result = await generateText({ model, instructions: SYSTEM, prompt, tools, stopWhen: isStepCount(40), maxRetries: 4 });
-    return { version, note: result.text, calls, from, to: Date.now(), traceId: span.spanContext().traceId, finish: result.finishReason };
+    const to = Date.now();
+    // Written by this code, not by the model, so the fixed version's note always says how often it looked.
+    const { looks, longestGap } = facts({ from, to, calls, truth: [], minutes: 0 });
+    const counted = `Counted by the code, not the model. Looks: ${looks} in ${Math.round((to - from) / 1000)} s. Longest gap: ${longestGap} s.`;
+    const note = version === 'fixed' ? `${result.text}\n\n${counted}` : result.text;
+    return { version, note, calls, from, to, traceId: span.spanContext().traceId, finish: result.finishReason };
   }));
 }

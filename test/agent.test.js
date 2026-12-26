@@ -115,6 +115,12 @@ test('each version has its own tools, and the first is still the default', async
   assert.deepEqual(await offered({ version: 'fixed' }), ['check_site', 'watch']);
 });
 
+test('in the fixed version, code adds the looks and the longest gap to the note', async () => {
+  const steps = [[['watch', { url: site.url, seconds: 1 }]], 'All fine.'];
+  assert.equal((await run(steps, { version: 'fixed', every: 1 })).note, 'All fine.\n\nCounted by the code, not the model. Looks: 2 in 1 s. Longest gap: 1 s.');
+  assert.match((await run(['All fine.'], { version: 'fixed' })).note, /Looks: 0 in 0 s/);
+});
+
 test('half the watches have no outage', () => {
   const watches = TASKS.filter((t) => t.kind === 'watch');
   assert.deepEqual([watches.length, watches.filter((t) => t.outage).length, TASKS.length], [8, 4, 12]);
