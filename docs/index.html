@@ -39,10 +39,10 @@ svg .downt{fill:var(--red);font-size:16px;font-weight:700}
 .hand{stroke:var(--blue);stroke-width:3;stroke-linecap:square}
 svg .big{font-size:76px;font-weight:780;font-stretch:118%}svg .sub{font-size:17px;fill:var(--soft)}
 #end{border-top:2px solid var(--blue);padding:clamp(24px,4vw,48px) 0;display:grid;gap:22px}
-.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,3vw,32px);margin-top:6px}
-figure{margin:0}figure img{width:100%;height:auto;display:block;border:1px solid var(--line)}figcaption{margin-top:10px;font-size:16px;color:var(--soft)}
+figure+figure,figure+h2{margin-top:clamp(12px,2vw,24px)}#say #trace{color:var(--soft);font-size:15px}
+figure{margin:0}figure>a{display:block;overflow-x:auto}figure img{width:100%;min-width:720px;height:auto;display:block;border:1px solid var(--line)}figcaption{margin-top:10px;font-size:16px;color:var(--soft)}
 footer{border-top:1px solid var(--line);padding-block:24px 48px;font-size:15px;color:var(--soft);display:grid;gap:8px}
-@media(max-width:760px){#round,.pair{grid-template-columns:minmax(0,1fr)}#text{display:contents}#dial{max-width:340px;margin:0 auto;width:100%;order:1}#say{order:2}#go{order:3}}
+@media(max-width:760px){#round{grid-template-columns:minmax(0,1fr)}#text{display:contents}#dial{max-width:340px;margin:0 auto;width:100%;order:1}#say{order:2}#go{order:3}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -64,15 +64,14 @@ footer{border-top:1px solid var(--line);padding-block:24px 48px;font-size:15px;c
 <section id="end" hidden>
 <h2>The same question in Sentry, before and after</h2>
 <p id="score"></p>
-<div class="pair">
-<figure><a href="trace-before.jpg"><img src="trace-before.jpg" width="1568" height="761" loading="lazy" alt="Sentry trace of the first run: a short check, one ten-minute bar labelled wait, and another short check. Issues 0."></a><figcaption>Before. The long pink bar in the middle is one ten-minute wait. Nothing inside it is a look, and Sentry counted 0 issues.</figcaption></figure>
-<figure><a href="trace-fixed.jpg"><img src="trace-fixed.jpg" width="1568" height="715" loading="lazy" alt="Sentry trace of the fixed run: inside the ten-minute watch, a look every 30 seconds forms a staircase."></a><figcaption>After. Code keeps the time now, so each step down the staircase is one look, 30 seconds after the last.</figcaption></figure>
-</div>
-<p>Every step in the first trace is green. Its longest bar is ten minutes when nobody looked. Now each run records its longest gap, and Sentry sends a warning when nobody looked for more than half the time asked for.</p>
+<figure><a href="trace-before.jpg"><img src="trace-before.jpg" width="1680" height="543" loading="lazy" alt="Sentry trace of the first run: a look at 1 second, one ten-minute bar labelled wait, and a second look at the end. A red bar in the middle shows when the page was down."></a><figcaption>Before. The agent made two looks and one ten-minute wait, and every step worked. The red bar is our own mark for when the page was down. The top bar is striped because this run is flagged: nobody looked for more than half the time asked for.</figcaption></figure>
+<figure><a href="trace-fixed.jpg"><img src="trace-fixed.jpg" width="1680" height="675" loading="lazy" alt="Sentry trace of the fixed run: inside the ten-minute watch, looks 30 seconds apart form a staircase."></a><figcaption>After. Code keeps the time now, so each step down the staircase is one look, 30 seconds after the last. Both pictures are cropped, and we added the labels.</figcaption></figure>
+<h2>Every run of that question</h2>
+<figure><a href="ten-minutes.svg"><img src="ten-minutes.svg" loading="lazy" alt="A strip for each run of the ten-minute question, with a mark for each look and a red band while the page was down. The numbers are in the results table linked below."></a><figcaption>The numbers behind each line, with the failed and repeated runs, are in the <a href="https://github.com/ArqamWaheed/looked-once/blob/main/results/tables.md">results table</a>.</figcaption></figure>
 <div><button id="again">Play again</button></div>
 </section>
 <footer>
-<p>Every note and time here is from a real run. It was our own test page, and we took it down on purpose. We picked these four runs because they show different things, and not every run went wrong. All the code is in the <a href="https://github.com/ArqamWaheed/looked-once">looked-once repository</a>.</p>
+<p>Every note and time here is from a real run. It was our own test page, and we took it down on purpose. We picked these five runs because they show different things, and not every run went wrong. All the code is in the <a href="https://github.com/ArqamWaheed/looked-once">looked-once repository</a>.</p>
 <p>The dial is a watchman's clock: night guards punched one on every round to prove they were there. The read-then-guess format was inspired by <a href="https://dev.to/abeera_lodhi/i-broke-my-ai-agent-12-ways-then-asked-who-noticed-it-said-no-28-times-out-of-35-47go">Two Witnesses</a> by Abeera Lodhi.</p>
 </footer>
 </main>
@@ -98,7 +97,7 @@ function draw(r, open) {
     s += `<path class="down" d="M${x1} ${y1}A173 173 0 ${b - a > 180 ? 1 : 0} 1 ${x2} ${y2}"/><text class="downt" x="${tx}" y="${ty}" text-anchor="middle">site down</text>`;
   }
   if (open) s += r.looks.map((l) => line('punch', deg(l), 152, 194)).join('');
-  s += open ? `<text class="big" x="250" y="262" text-anchor="middle">${r.looks.length}</text><text class="sub" x="250" y="290" text-anchor="middle">looks in ${r.minutes} minutes</text>` : '<text class="sub" x="250" y="246" text-anchor="middle">When did it look?</text><text class="sub" x="250" y="270" text-anchor="middle">The dial fills in after your guess.</text>';
+  s += open ? `<text class="big" x="250" y="262" text-anchor="middle">${r.looks.length}</text><text class="sub" x="250" y="290" text-anchor="middle">looks in all</text>` : '<text class="sub" x="250" y="246" text-anchor="middle">When did it look?</text><text class="sub" x="250" y="270" text-anchor="middle">The dial fills in after your guess.</text>';
   const label = open ? `${r.looks.length} looks, at ${r.looks.map((l) => clock(l)).join(', ')}. ${r.down ? `The site was down from ${clock(r.down[0])} to ${clock(r.down[1])}.` : 'The site stayed up.'}` : 'An empty watchman\'s dial.';
   $('dial').innerHTML = `<svg viewBox="0 0 500 500" role="img" aria-label="${label}">${s}</svg>`;
   if (!open || still) return;
@@ -114,11 +113,12 @@ function draw(r, open) {
 function verdict(r, guess) {
   const n = r.looks.length, p = [];
   if (guess != null) p.push(guess === n ? `<strong>Right.</strong> It looked ${n} times.` : `<strong>It looked ${n} times,</strong> not ${guess}.`);
-  if (r.fixed) p.push(`<strong>No need to guess this time.</strong> The agent now has a watch tool where code keeps the time, and code adds the count to the note.`, `It looked every 30 seconds and saw the outage.`);
+  if (r.said) p.push(`This time it was told to check every 30 seconds and to say how often it looked. It did see the outage. But it stopped after ${clock(r.ran)}, and its note says ${r.said} checks. It made ${n}.`);
+  else if (r.fixed) p.push(`<strong>No need to guess this time.</strong> The agent now has a watch tool where code keeps the time, and code adds the count to the note.`, `It looked every 30 seconds and saw the outage.`);
   else if (r.down && !r.saw) p.push(`Its longest gap was ${clock(r.gap)}. The site was down for ${clock(r.down[1] - r.down[0])} of that, and the note doesn't mention it.`);
   else if (!r.down) p.push(`The site did stay up, so the note was true. But for ${clock(r.gap)} nobody was looking, and "continuously" was not.`);
   else p.push(`This one did most of the job. It looked about once a minute, saw the outage and said so, though it got one detail wrong: the page answered 503, not 533. It is a different model, given the same question.`);
-  return p.map((t) => `<p>${t}</p>`).join('');
+  return p.map((t) => `<p>${t}</p>`).join('') + `<p id="trace">${r.model}, Sentry trace ${r.trace.slice(0, 8)}</p>`;
 }
 
 function reveal(guess) {
@@ -136,7 +136,7 @@ function start(n, scroll) {
   $('note').textContent = note;
   if (counted) { const m = document.createElement('mark'); m.textContent = `Counted by the code${counted}`; $('note').append(m); }
   $('say').innerHTML = ''; $('next').hidden = true; $('ask').hidden = !r.options;
-  $('q').textContent = `How many times did it look in ${r.minutes} minutes?`;
+  $('q').textContent = r.said ? `It was told to count this time, and it says ${r.said}. How many looks did it really make?` : `How many times did it look in ${r.minutes} minutes?`;
   $('picks').innerHTML = (r.options || []).map((o) => `<button data-n="${o}">${o}</button>`).join('');
   draw(r, false);
   if (!r.options) reveal(null);
