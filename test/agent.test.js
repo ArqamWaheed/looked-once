@@ -179,11 +179,13 @@ test('the trace shows the outage the agent missed, and two runs at once stay apa
   const main = of(a).find((x) => value(x, 'sentry.op') === 'task');
   assert.deepEqual(['watch.outage', 'watch.saw_outage', 'watch.missed_outage', 'watch.warned'].map((k) => value(main, k)), [true, false, true, true]);
   assert.ok(of(a).some((x) => value(x, 'sentry.op') === 'test.outage' && x.end_timestamp > x.start_timestamp));
-  for (const r of [a, b]) assert.deepEqual([...new Set(of(r).map((x) => value(x, 'gen_ai.conversation.id')).filter(Boolean))], [r.traceId]);
+  for (const [name, r] of [['a', a], ['b', b]]) assert.deepEqual([...new Set(of(r).map((x) => value(x, 'gen_ai.conversation.id')).filter(Boolean))], [`${name}-before-${r.traceId.slice(0, 8)}`]);
+  assert.equal(value(main, 'watch.note'), 'All fine.');
+  assert.equal(main.status, 'error'); // nobody looked, so the run isn't green
 });
 
 test('facts say how long the model service kept us waiting', () => {
   const call = (kind, from, to) => ({ kind, from, to, output: { up: true, status: 200 } });
   const run = { from: 0, to: 400_000, minutes: 5, truth: [], calls: [call('check', 5_000, 5_100), call('wait', 6_000, 66_000), call('check', 370_000, 370_100)] };
-  assert.equal(facts(run).slowestAnswer, 304); // the minute the agent chose to wait doesn't count
+  assert.deepEqual([facts(run).slowestAnswer, facts(run).longestGap, facts(run).chosenGap], [304, 365, 60]); // the minute the agent chose to wait doesn't count
 });

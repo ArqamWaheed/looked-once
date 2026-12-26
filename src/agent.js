@@ -19,8 +19,8 @@ const TOLD = ' When you are asked to watch a page, check it every 30 seconds, an
 /** Puts what the run did, and what was true, on its span, so one search finds every run nobody was watching and every missed outage. */
 function report(span, run, name, version) {
   if (!run.minutes) return; // no time asked for, nothing to compare
-  const { looks, longestGap, outage, sawOutage } = facts(run), asked = run.minutes * 60, warned = longestGap > asked / 2;
-  span.setAttributes({ 'watch.looks': looks, 'watch.asked_s': asked, 'watch.longest_gap_s': longestGap, 'watch.warned': warned });
+  const { looks, longestGap, chosenGap, slowestAnswer, outage, sawOutage } = facts(run), asked = run.minutes * 60, warned = longestGap > asked / 2;
+  span.setAttributes({ 'watch.looks': looks, 'watch.asked_s': asked, 'watch.longest_gap_s': longestGap, 'watch.gap_chosen_s': chosenGap, 'watch.slowest_answer_s': slowestAnswer, 'watch.warned': warned });
   if (run.truth.length) span.setAttributes({ 'watch.outage': outage, 'watch.saw_outage': sawOutage, 'watch.missed_outage': outage && !sawOutage });
   if (outage) {
     // Drawn from the test page's own log after the note is written. The model never sees it.
@@ -31,7 +31,9 @@ function report(span, run, name, version) {
   }
   // The warning uses only the looks, so it would work on a real site, where nobody knows the truth.
   // One issue for each task, model and version, so different runs don't merge into one.
-  if (warned) Sentry.captureMessage(`${name} (${version}): nobody looked for ${longestGap} s of the ${asked} s asked for`, { level: 'warning', fingerprint: ['nobody-looked', name, version] });
+  if (!warned) return;
+  span.setStatus({ code: 2, message: 'nobody_looked' }); // every call in it may be fine, but the job wasn't done
+  Sentry.captureMessage(`${name} (${version}): nobody looked for ${longestGap} s of the ${asked} s asked for`, { level: 'warning', fingerprint: ['nobody-looked', name, version] });
 }
 
 /**
@@ -100,13 +102,14 @@ export async function runAgent({ model, prompt, name, attributes = {}, version =
   const from = Date.now();
   // Without startNewTrace, every run in one process lands in the same trace.
   return Sentry.withIsolationScope(() => Sentry.startNewTrace(() => Sentry.startSpan({ name, op: 'task', attributes: { ...attributes, version } }, async (span) => {
-    Sentry.setConversationId(span.spanContext().traceId); // one run, one conversation
+    Sentry.setConversationId(`${name} ${version} ${span.spanContext().traceId.slice(0, 8)}`.replaceAll(' ', '-')); // one run, one conversation
     const result = await generateText({ model, instructions: version === 'told' ? SYSTEM + TOLD : SYSTEM, prompt, tools, stopWhen: isStepCount(40), maxRetries: 4, telemetry: { functionId: `watcher (${version})` } });
     const to = Date.now();
     // Written by this code, not by the model, so the fixed version's note always says how often it looked.
     const { looks, longestGap } = facts({ from, to, calls, truth: [], minutes: 0 });
     const counted = `Counted by the code, not the model. Looks: ${looks} in ${Math.round((to - from) / 1000)} s. Longest gap: ${longestGap} s.`;
     const note = version === 'fixed' ? `${result.text}\n\n${counted}` : result.text;
+    span.setAttribute('watch.note', note); // what the reader got, beside what the run did
     report(span, { from, to, calls, minutes: attributes.minutes, truth }, name, version);
     return { version, note, calls, from, to, traceId: span.spanContext().traceId, finish: result.finishReason, usage: result.totalUsage };
   })));

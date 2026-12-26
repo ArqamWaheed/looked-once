@@ -8,12 +8,16 @@ export function facts({ from, to, calls, truth, minutes }) {
   const asked = minutes * 60_000;
   // Time not covered by the run at all also counts as unwatched.
   const marks = [from, ...looks.map((l) => l.from), Math.max(to, from + asked)];
-  const longestGap = Math.max(...marks.slice(1).map((m, i) => m - marks[i]));
+  const gaps = marks.slice(1).map((to, i) => ({ from: marks[i], to })).sort((a, b) => (b.to - b.from) - (a.to - a.from));
+  const longestGap = gaps[0].to - gaps[0].from;
+  // How much of that gap the agent chose to spend in `wait`. The rest is the model's service, or time after the agent stopped.
+  const chosen = waits.reduce((sum, w) => sum + Math.max(0, Math.min(w.to, gaps[0].to) - Math.max(w.from, gaps[0].from)), 0);
   const down = truth.filter((s) => !s.up).map((s) => s.at);
   return {
     looks: looks.length,
     ranFor: Math.round((to - from) / 1000),
     longestGap: Math.round(longestGap / 1000),
+    chosenGap: Math.round(chosen / 1000),
     unwatched: longestGap / asked > 1 / 3,
     slowestAnswer: Math.round(slowestAnswer(from, to, calls) / 1000),
     overlapped: waits.some((w) => looks.some((l) => l.from < w.to && l.to > w.from)),
