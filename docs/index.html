@@ -117,7 +117,7 @@ function verdict(r, guess) {
   if (r.fixed) p.push(`<strong>No need to guess this time.</strong> The agent now has a watch tool where code keeps the time, and code adds the count to the note.`, `It looked every 30 seconds and saw the outage.`);
   else if (r.down && !r.saw) p.push(`Its longest gap was ${clock(r.gap)}. The site was down for ${clock(r.down[1] - r.down[0])} of that, and the note doesn't mention it.`);
   else if (!r.down) p.push(`The site did stay up, so the note was true. But for ${clock(r.gap)} nobody was looking, and "continuously" was not.`);
-  else p.push(`This one did the job. It looked about once a minute, saw the outage and said so. It is a different model, given the same question.`);
+  else p.push(`This one did most of the job. It looked about once a minute, saw the outage and said so, though it got one detail wrong: the page answered 503, not 533. It is a different model, given the same question.`);
   return p.map((t) => `<p>${t}</p>`).join('');
 }
 

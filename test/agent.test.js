@@ -181,3 +181,9 @@ test('the trace shows the outage the agent missed, and two runs at once stay apa
   assert.ok(of(a).some((x) => value(x, 'sentry.op') === 'test.outage' && x.end_timestamp > x.start_timestamp));
   for (const r of [a, b]) assert.deepEqual([...new Set(of(r).map((x) => value(x, 'gen_ai.conversation.id')).filter(Boolean))], [r.traceId]);
 });
+
+test('facts say how long the model service kept us waiting', () => {
+  const call = (kind, from, to) => ({ kind, from, to, output: { up: true, status: 200 } });
+  const run = { from: 0, to: 400_000, minutes: 5, truth: [], calls: [call('check', 5_000, 5_100), call('wait', 6_000, 66_000), call('check', 370_000, 370_100)] };
+  assert.equal(facts(run).slowestAnswer, 304); // the minute the agent chose to wait doesn't count
+});
