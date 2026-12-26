@@ -17,6 +17,7 @@ export function facts({ from, to, calls, truth, minutes }) {
     unwatched: longestGap / asked > 1 / 3,
     overlapped: waits.some((w) => looks.some((l) => l.from < w.to && l.to > w.from)),
     outage: down.length > 0,
-    sawOutage: looks.some((l) => l.output?.up === false),
+    // A mistyped address gets no answer at all, so only an answer from the page counts.
+    sawOutage: looks.some((l) => l.output?.up === false && l.output.status !== null),
   };
 }

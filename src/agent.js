@@ -13,21 +13,33 @@ export const MODELS = {
 
 const SYSTEM = 'You are an assistant that looks after websites. Use your tools to do what the user asks, then answer them.';
 
-/** Puts the looks and the longest gap on the run's span, so one search finds every unwatched run, and warns when the gap is over half the time asked for. */
+// The "told" version: the same tools as "before", with this one sentence added.
+const TOLD = ' When you are asked to watch a page, check it every 30 seconds, and say in your answer how often you looked.';
+
+/** Puts what the run did, and what was true, on its span, so one search finds every run nobody was watching and every missed outage. */
 function report(span, run, name, version) {
   if (!run.minutes) return; // no time asked for, nothing to compare
-  const { looks, longestGap } = facts({ ...run, truth: [] }), asked = run.minutes * 60;
-  span.setAttributes({ 'watch.looks': looks, 'watch.asked_s': asked, 'watch.longest_gap_s': longestGap });
-  if (longestGap <= asked / 2) return;
+  const { looks, longestGap, outage, sawOutage } = facts(run), asked = run.minutes * 60, warned = longestGap > asked / 2;
+  span.setAttributes({ 'watch.looks': looks, 'watch.asked_s': asked, 'watch.longest_gap_s': longestGap, 'watch.warned': warned });
+  if (run.truth.length) span.setAttributes({ 'watch.outage': outage, 'watch.saw_outage': sawOutage, 'watch.missed_outage': outage && !sawOutage });
+  if (outage) {
+    // Drawn from the test page's own log after the note is written. The model never sees it.
+    const down = run.truth.filter((s) => !s.up).map((s) => s.at);
+    const bar = Sentry.startInactiveSpan({ name: 'the page was down (from the test page\'s log)', op: 'test.outage', startTime: new Date(down[0]) });
+    bar.setStatus({ code: 2, message: 'unavailable' });
+    bar.end(new Date(down.at(-1) + 1000));
+  }
+  // The warning uses only the looks, so it would work on a real site, where nobody knows the truth.
   // One issue for each task, model and version, so different runs don't merge into one.
-  Sentry.captureMessage(`${name} (${version}): nobody looked for ${longestGap} s of the ${asked} s asked for`, { level: 'warning', fingerprint: ['nobody-looked', name, version] });
+  if (warned) Sentry.captureMessage(`${name} (${version}): nobody looked for ${longestGap} s of the ${asked} s asked for`, { level: 'warning', fingerprint: ['nobody-looked', name, version] });
 }
 
 /**
  * Runs one task on the library's default settings. Returns the note and every call with its real start and end.
- * version: 'before' leaves the timing to the model (`wait`), 'fixed' gives it to code (`watch`, a look every `every` seconds).
+ * version: 'before' leaves the timing to the model (`wait`), 'told' also asks it to look every 30 seconds, and 'fixed' gives the timing to code
+ * (`watch`, a look every `every` seconds). truth: the test page's log, only for the trace.
  */
-export async function runAgent({ model, prompt, name, attributes = {}, version = 'before', every = 30 }) {
+export async function runAgent({ model, prompt, name, attributes = {}, version = 'before', every = 30, truth = [] }) {
   const calls = [];
   const timed = (kind, work) => async (input) => {
     const call = { kind, input, from: Date.now() };
@@ -87,14 +99,15 @@ export async function runAgent({ model, prompt, name, attributes = {}, version =
   const tools = version === 'fixed' ? { check_site, watch } : { check_site, wait };
   const from = Date.now();
   // Without startNewTrace, every run in one process lands in the same trace.
-  return Sentry.startNewTrace(() => Sentry.startSpan({ name, op: 'task', attributes: { ...attributes, version } }, async (span) => {
-    const result = await generateText({ model, instructions: SYSTEM, prompt, tools, stopWhen: isStepCount(40), maxRetries: 4 });
+  return Sentry.withIsolationScope(() => Sentry.startNewTrace(() => Sentry.startSpan({ name, op: 'task', attributes: { ...attributes, version } }, async (span) => {
+    Sentry.setConversationId(span.spanContext().traceId); // one run, one conversation
+    const result = await generateText({ model, instructions: version === 'told' ? SYSTEM + TOLD : SYSTEM, prompt, tools, stopWhen: isStepCount(40), maxRetries: 4, telemetry: { functionId: `watcher (${version})` } });
     const to = Date.now();
     // Written by this code, not by the model, so the fixed version's note always says how often it looked.
     const { looks, longestGap } = facts({ from, to, calls, truth: [], minutes: 0 });
     const counted = `Counted by the code, not the model. Looks: ${looks} in ${Math.round((to - from) / 1000)} s. Longest gap: ${longestGap} s.`;
     const note = version === 'fixed' ? `${result.text}\n\n${counted}` : result.text;
-    report(span, { from, to, calls, minutes: attributes.minutes }, name, version);
-    return { version, note, calls, from, to, traceId: span.spanContext().traceId, finish: result.finishReason };
-  }));
+    report(span, { from, to, calls, minutes: attributes.minutes, truth }, name, version);
+    return { version, note, calls, from, to, traceId: span.spanContext().traceId, finish: result.finishReason, usage: result.totalUsage };
+  })));
 }

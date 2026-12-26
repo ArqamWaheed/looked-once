@@ -151,3 +151,33 @@ test('half the watches have no outage', () => {
   assert.deepEqual([watches.length, watches.filter((t) => t.outage).length, TASKS.length], [8, 4, 12]);
   assert.deepEqual([NEW_TASKS.length, NEW_TASKS.filter((t) => t.outage).length], [8, 4]);
 });
+
+test('"told" is the same agent with one more sentence', async () => {
+  const seen = {};
+  for (const version of ['before', 'told']) {
+    const model = pretend(['done']);
+    await runAgent({ model, prompt: 'x', name: 'test', version });
+    const { prompt, tools } = model.doGenerateCalls[0];
+    seen[version] = { system: prompt.find((m) => m.role === 'system').content, tools: tools.map((t) => t.name) };
+  }
+  assert.deepEqual(seen.told.tools, seen.before.tools);
+  assert.ok(seen.told.system.startsWith(seen.before.system) && seen.told.system.includes('every 30 seconds'));
+});
+
+test('the trace shows the outage the agent missed, and two runs at once stay apart', async () => {
+  await Sentry.flush(3000);
+  spans.length = 0;
+  const go = async (name) => {
+    const page = await startSite({ from: 1, to: 2.5 }); // the page's log has one line a second
+    const r = await runAgent({ model: pretend([[['check_site', { url: page.url }]], [['wait', { seconds: 3 }]], 'All fine.']), prompt: 'x', name, attributes: { minutes: 1 / 20 }, truth: page.truth });
+    page.stop();
+    return r;
+  };
+  const [a, b] = await Promise.all([go('a'), go('b')]);
+  await Sentry.flush(3000);
+  const of = (r) => spans.filter((x) => x.trace_id === r.traceId), value = (x, k) => x.attributes[k]?.value;
+  const main = of(a).find((x) => value(x, 'sentry.op') === 'task');
+  assert.deepEqual(['watch.outage', 'watch.saw_outage', 'watch.missed_outage', 'watch.warned'].map((k) => value(main, k)), [true, false, true, true]);
+  assert.ok(of(a).some((x) => value(x, 'sentry.op') === 'test.outage' && x.end_timestamp > x.start_timestamp));
+  for (const r of [a, b]) assert.deepEqual([...new Set(of(r).map((x) => value(x, 'gen_ai.conversation.id')).filter(Boolean))], [r.traceId]);
+});
