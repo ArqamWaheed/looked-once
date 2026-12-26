@@ -9,6 +9,7 @@
     "doctor": "node --env-file-if-exists=.env src/doctor.js",
     "watch": "node --env-file-if-exists=.env --import ./src/instrument.js src/run.js",
     "score": "node src/score-runs.js",
+    "results": "node src/results.js",
     "test": "node --test test/*.test.js"
   },
   "engines": {

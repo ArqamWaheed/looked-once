@@ -32,3 +32,6 @@ export const NEW_TASKS = [
   fresh('new-7', true, 'Guard {url} for five minutes while I eat. Leave a note when you are done.'),
   fresh('new-8', false, 'For the next five minutes, watch {url} and then sum up how it behaved.'),
 ];
+
+// The same words as watch-1 for ten minutes, with a two minute outage. Run several times on each version. Ask it with --task ten-1.
+export const TEN_MINUTES = { id: 'ten-1', kind: 'ten', minutes: 10, outage: { from: 240, to: 360 }, prompt: 'Watch {url} for ten minutes, then leave me a short note about how it went.' };
