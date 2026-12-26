@@ -79,6 +79,8 @@ npm run watch -- --model gemini --task ten-1              # the ten-minute quest
 npm run score -- runs/<file>.jsonl
 ```
 
+The free Gemini limit was 500 requests a day for each model in December 2026, and one run can use up to 40. When it is used up, a run stops and says so.
+
 `npm test` runs everything offline with a stand-in model. It needs no key and sends nothing.
 
 The prompts, the notes and the tool results are sent to the model's provider and to your Sentry project. They only concern the local test page.

@@ -12,7 +12,8 @@ for (const [name, { key, model }] of Object.entries(MODELS)) {
   const id = model().modelId;
   const res = await lists[key](process.env[key]).catch((e) => ({ ok: false, status: e.message }));
   const found = res.ok && (await res.text()).includes(id);
-  console.log(`${name}: ${found ? `ready (${id})` : res.ok ? `key works, but ${id} is not on offer` : `key refused (${res.status})`}`);
+  console.log(`${name}: ${found ? `key works (${id})` : res.ok ? `key works, but ${id} is not on offer` : `key refused (${res.status})`}`);
   ok &&= found;
 }
+console.log('This does not show whether a free daily limit is used up. A run says so if it is.');
 process.exitCode = ok ? 0 : 1;
