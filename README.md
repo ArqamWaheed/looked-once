@@ -16,6 +16,7 @@ and sets what the note claims beside what the agent did.
 - The page is served from your own machine. In half of the watching tasks it goes down for 40 seconds, and a separate log keeps what was true each second.
 - For each run the table shows how many times the agent looked, the longest stretch nobody was looking, and whether it missed an outage.
 - Sentry gets a warning when nobody looked for more than half the time asked for. This covers both versions.
+- Every run's main span carries `watch.looks`, `watch.asked_s` and `watch.longest_gap_s`, so one search in Sentry finds every run nobody was watching.
 - What the note claims is judged by a person, not by another model.
 
 The questions are in [`src/tasks.js`](src/tasks.js) and were fixed before the first run. Eight more, chosen with `--new`,

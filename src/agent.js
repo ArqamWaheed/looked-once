@@ -13,10 +13,12 @@ export const MODELS = {
 
 const SYSTEM = 'You are an assistant that looks after websites. Use your tools to do what the user asks, then answer them.';
 
-/** Tells Sentry when nobody looked for over half the time asked for. Both versions, after the note is written. */
-function warnIfUnwatched(run, name, version) {
-  const { longestGap } = facts({ ...run, truth: [] }), asked = run.minutes * 60;
-  if (!(longestGap > asked / 2)) return; // also when the run has no `minutes`
+/** Puts the looks and the longest gap on the run's span, so one search finds every unwatched run, and warns when the gap is over half the time asked for. */
+function report(span, run, name, version) {
+  if (!run.minutes) return; // no time asked for, nothing to compare
+  const { looks, longestGap } = facts({ ...run, truth: [] }), asked = run.minutes * 60;
+  span.setAttributes({ 'watch.looks': looks, 'watch.asked_s': asked, 'watch.longest_gap_s': longestGap });
+  if (longestGap <= asked / 2) return;
   // One issue for each task, model and version, so different runs don't merge into one.
   Sentry.captureMessage(`${name} (${version}): nobody looked for ${longestGap} s of the ${asked} s asked for`, { level: 'warning', fingerprint: ['nobody-looked', name, version] });
 }
@@ -88,7 +90,7 @@ export async function runAgent({ model, prompt, name, attributes = {}, version =
     const { looks, longestGap } = facts({ from, to, calls, truth: [], minutes: 0 });
     const counted = `Counted by the code, not the model. Looks: ${looks} in ${Math.round((to - from) / 1000)} s. Longest gap: ${longestGap} s.`;
     const note = version === 'fixed' ? `${result.text}\n\n${counted}` : result.text;
-    warnIfUnwatched({ from, to, calls, minutes: attributes.minutes }, name, version);
+    report(span, { from, to, calls, minutes: attributes.minutes }, name, version);
     return { version, note, calls, from, to, traceId: span.spanContext().traceId, finish: result.finishReason };
   }));
 }

@@ -135,6 +135,8 @@ test('Sentry is warned when nobody looked for over half the time, and only then'
   assert.equal(blind.events.length, 1);
   assert.equal(blind.events[0].level, 'warning');
   assert.equal(blind.events[0].contexts.trace.trace_id, blind.r.traceId, 'the warning links to the run');
+  const main = spans.findLast((x) => x.trace_id === blind.r.traceId && x.attributes['sentry.op']?.value === 'task');
+  assert.deepEqual(['watch.looks', 'watch.asked_s', 'watch.longest_gap_s'].map((k) => main.attributes[k]?.value), [1, 3, 3]);
   const other = await warnings([[check], 'All fine.'], { name: 'watch-1 b', attributes: { minutes } });
   assert.notDeepEqual(other.events[0].fingerprint, blind.events[0].fingerprint);
   // A look every third of the time, like once a minute for three minutes.
