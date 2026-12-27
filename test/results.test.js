@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { counted, grade, middle, summary } from '../src/results.js';
+import { counted, everyRun, grade, middle, summary } from '../src/results.js';
 
 const run = (task, extra = {}, facts = {}) => ({ task, model: 'gemini', version: 'before', minutes: 5, traceId: task, ...extra, facts: { looks: 2, longestGap: 300, slowestAnswer: 1, outage: true, sawOutage: false, ...facts } });
 
@@ -15,5 +15,6 @@ test('the tables count what the labels and the facts say', () => {
   const row = summary(runs, labels).split('\n').at(-1);
   assert.match(row, /\| 2 \| 1 of 2 \| 1 of 2 \| 4 \| 181 s \| 0 of 1 \| not saved \|/);
   assert.match(grade(runs), /half \(what we use\) of the time asked \| 1 of 1 \| 0 of 1/);
+  assert.match(everyRun([run('c', { extra: true })], new Set(), {}), /\| no: extra run \|/);
   assert.equal(middle([3, 1, 2]), 2);
 });

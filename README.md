@@ -56,6 +56,11 @@ We took our own test page down during 30 of the first version's 50 watches. In 2
 - The page is served from your own machine. In half of the three-minute and five-minute watches it goes down, and a separate log keeps what was true each second.
 - For each run the table shows how many times the agent looked, the longest stretch nobody was looking, and whether it missed an outage.
 - Sentry gets a warning when nobody looked for more than half the time asked for. This covers every version, and needs no knowledge of the outage.
+- A monitor made in Sentry's own settings counts runs whose `watch.longest_gap_s` is over 120, and opens an issue when there is one. On 27 December the
+  first version looked once in five minutes and missed an outage, and the issue opened about two minutes after that run ended. The five other runs around
+  that time, the fixed version among them, had gaps of 93 seconds or less and didn't match.
+
+  ![The issue in Sentry: nobody looked for over 2 minutes, a query for gaps over 120 seconds, and one match.](docs/monitor-issue.jpg)
 - Every run's main span carries `watch.looks`, `watch.asked_s` and `watch.longest_gap_s`, so one search in Sentry finds every run nobody was watching.
   It also carries the note itself and `watch.missed_outage`, and the outage is drawn as its own bar, taken from the test page's log after the note is written.
 - What the note claims is judged from the note alone, before the facts are read. Everything else is counted by code.

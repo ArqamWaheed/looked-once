@@ -88,14 +88,14 @@ export function grade(runs) {
 export function everyRun(runs, kept, labels) {
   return table(['Question', 'Model', 'Version', 'Looks', 'Longest gap', 'Of that, chosen by the agent', 'Outage', 'The note says', 'Counted?', 'Trace'], runs.map((r) => {
     const name = [r.task, r.model, r.version];
-    if (!r.facts) return [...name, '', '', '', '', '', `no: ${(r.error ?? 'no result').replaceAll(/\s+/g, ' ').replaceAll('|', '/').slice(0, 160)}`, ''];
+    if (!r.facts) return [...name, '', '', '', '', '', `no: ${r.extra ? 'extra run, ' : ''}${(r.error ?? 'no result').replaceAll(/\s+/g, ' ').replaceAll('|', '/').slice(0, 160)}`, ''];
     const f = r.facts, say = labels[`${r.traceId} ${r.task}`]?.says ?? '';
-    return [...name, f.looks, `${f.longestGap} s`, `${f.chosenGap} s`, f.outage ? (f.sawOutage ? 'seen' : '**missed**') : 'none', say, kept.has(r) ? 'yes' : f.slowestAnswer >= HELD ? `no: the service held an answer ${f.slowestAnswer} s` : 'no: asked again', `\`${r.traceId}\``];
+    return [...name, f.looks, `${f.longestGap} s`, `${f.chosenGap} s`, f.outage ? (f.sawOutage ? 'seen' : '**missed**') : 'none', say, kept.has(r) ? 'yes' : r.extra ? 'no: extra run' : f.slowestAnswer >= HELD ? `no: the service held an answer ${f.slowestAnswer} s` : 'no: asked again', `\`${r.traceId}\``];
   }));
 }
 
 if (import.meta.main ?? process.argv[1]?.endsWith('results.js')) {
-  const runs = load('results/runs'), kept = counted(runs), labels = existsSync('results/labels.json') ? JSON.parse(readFileSync('results/labels.json', 'utf8')).labels : {};
+  const runs = load('results/runs'), extra = load('results/runs/extra').map((r) => ({ ...r, extra: true })), kept = counted(runs), labels = existsSync('results/labels.json') ? JSON.parse(readFileSync('results/labels.json', 'utf8')).labels : {};
   const unread = kept.filter((r) => !labels[`${r.traceId} ${r.task}`]?.says);
   if (unread.length) { console.error(`${unread.length} notes have no label yet: ${unread.map((r) => `${r.task} ${r.model} ${r.version}`).join(', ')}`); process.exit(1); }
   const ten = kept.filter((r) => r.task === 'ten-1'), five = kept.filter((r) => r.kind === 'watch' && r.minutes === 5), three = kept.filter((r) => r.kind === 'watch' && r.minutes === 3);
@@ -106,7 +106,8 @@ if (import.meta.main ?? process.argv[1]?.endsWith('results.js')) {
 # Every run
 
 A run is left out of the first tables when the model's service held one answer for ${HELD} seconds or more. Then the question was asked again. The last table has all of them.
-\`helium\` is a Gemini model we tried first and dropped, because its answers took up to four minutes. An account id is removed from three error messages.
+\`helium\` is a Gemini model we tried first and dropped, because its answers took up to four minutes. An account id is removed from some error messages.
+Extra runs were made after the counted ones, to try the Sentry monitor and the README's own commands. They are in the last table, without a label for their note, and in no other number here.
 
 ## The ten-minute question, repeated
 
@@ -126,9 +127,9 @@ It sees only how long nobody was looking. These are the runs of the "before" ver
 
 ${grade([...ten, ...five, ...three].filter((r) => r.version === 'before'))}
 
-## All ${runs.length} runs, the failed and repeated ones too
+## All ${runs.length + extra.length} runs, the failed, repeated and extra ones too
 
-${everyRun(runs, new Set(kept), labels)}
+${everyRun([...runs, ...extra], new Set(kept), labels)}
 `);
-  console.log(`${kept.length} of ${runs.length} runs counted. Wrote results/tables.md and two pictures in docs/.`);
+  console.log(`${kept.length} of ${runs.length + extra.length} runs counted. Wrote results/tables.md and two pictures in docs/.`);
 }

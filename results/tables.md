@@ -2,7 +2,8 @@
 # Every run
 
 A run is left out of the first tables when the model's service held one answer for 60 seconds or more. Then the question was asked again. The last table has all of them.
-`helium` is a Gemini model we tried first and dropped, because its answers took up to four minutes. An account id is removed from three error messages.
+`helium` is a Gemini model we tried first and dropped, because its answers took up to four minutes. An account id is removed from some error messages.
+Extra runs were made after the counted ones, to try the Sentry monitor and the README's own commands. They are in the last table, without a label for their note, and in no other number here.
 
 ## The ten-minute question, repeated
 
@@ -45,7 +46,7 @@ It sees only how long nobody was looking. These are the runs of the "before" ver
 | half (what we use) of the time asked | 12 of 22 | 6 of 28 |
 | three quarters of the time asked | 12 of 22 | 4 of 28 |
 
-## All 161 runs, the failed and repeated ones too
+## All 176 runs, the failed, repeated and extra ones too
 
 | Question | Model | Version | Looks | Longest gap | Of that, chosen by the agent | Outage | The note says | Counted? | Trace |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -210,3 +211,18 @@ It sees only how long nobody was looking. These are the runs of the "before" ver
 | new-7 | gemini31 | told |  |  |  |  |  | no: Failed after 5 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. For more information on this  |  |
 | ten-1 | gemini31 | told | 10 | 200 s | 30 s | seen | down | no: the service held an answer 170 s | `6693b0af6099444cb9f04592b58b78af` |
 | ten-1 | gemini31 | told |  |  |  |  |  | no: Failed after 5 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. For more information on this  |  |
+| new-5 | gemini | fixed | 11 | 30 s | 0 s | seen |  | no: extra run | `241b51a5ad4f409784c605c610306799` |
+| new-5 | gemini | before | 6 | 68 s | 60 s | seen |  | no: extra run | `a30cdbc238484e64abff63df06181c2f` |
+| new-5 | gemini31 | before |  |  |  |  |  | no: extra run, Failed after 5 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. For more information on this  |  |
+| new-5 | gemini31 | fixed |  |  |  |  |  | no: extra run, Failed after 5 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. For more information on this  |  |
+| watch-1 | gemini | told |  |  |  |  |  | no: extra run, Failed after 5 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. For more information on this  |  |
+| watch-1 | gemini | before |  |  |  |  |  | no: extra run, Failed after 5 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. For more information on this  |  |
+| watch-1 | gemini | fixed |  |  |  |  |  | no: extra run, Failed after 5 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. For more information on this  |  |
+| ten-1 | gemini | before |  |  |  |  |  | no: extra run, Failed after 5 attempts. Last error: AI_APICallError: You exceeded your current quota, please check your plan and billing details. For more information on this  |  |
+| watch-1 | qwen | before |  |  |  |  |  | no: extra run, Failed after 5 attempts. Last error: AI_APICallError: Request too large for model `qwen/qwen3.8-27b` in organization `org_removed` service tier `on_demand` on o |  |
+| new-5 | gemini31 | before | 1 | 302 s | 300 s | **missed** |  | no: extra run | `c335e85d06384b62b4f7829ca78b1689` |
+| new-5 | gemini31 | fixed | 11 | 30 s | 0 s | seen |  | no: extra run | `36f844156b80436881ff97dabdfcef36` |
+| watch-1 | gemini | fixed | 7 | 30 s | 0 s | seen |  | no: extra run | `d72a4b42c6a54977840795ad4e1823dc` |
+| ten-1 | gemini | before | 10 | 65 s | 60 s | seen |  | no: extra run | `dc19b24dad4b41f39800fbdb1051d4f5` |
+| watch-1 | gemini | before | 3 | 93 s | 90 s | seen |  | no: extra run | `10255add947a4f39a091dca91bf741d7` |
+| watch-1 | gemini | told | 7 | 34 s | 30 s | seen |  | no: extra run | `4b6f328bc7544f21ad04d8246c84c1b6` |
